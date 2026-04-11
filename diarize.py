@@ -4,7 +4,7 @@ import torch
 import os
 
 # 1. Configuration
-AUDIO_FILE = "input.wav"   # Change this to your audio file
+AUDIO_FILE = "test1.wav"   # Change this to your audio file
 OUTPUT_DIR = "speaker_outputs"
 CONFIG_PATH = "./pyannote_offline/config.yaml"  # Path to your local config
 
@@ -47,17 +47,31 @@ for turn, _, speaker in diarization.itertracks(yield_label=True):
         speaker_segments[speaker] = []
     speaker_segments[speaker].append(segment)
 
-# 6. Combine and save audio for each speaker
-print("\n--- Saving speaker audio files ---\n")
+# 6. Find the speaker with the highest total duration and save their audio
+print("\n--- Finding and saving longest speaker ---\n")
+longest_speaker = None
+max_duration = 0
+speaker_combined = {}
+
 for speaker, segments in speaker_segments.items():
     # Combine all segments for this speaker
     combined = segments[0]
     for segment in segments[1:]:
         combined += segment
     
-    # Save to file
-    output_file = os.path.join(OUTPUT_DIR, f"{speaker}.wav")
-    combined.export(output_file, format="wav")
-    print(f"Saved {speaker} audio to: {output_file}")
+    # Store combined audio and calculate duration
+    speaker_combined[speaker] = combined
+    duration_ms = len(combined)
+    
+    if duration_ms > max_duration:
+        max_duration = duration_ms
+        longest_speaker = speaker
 
-print(f"\nAll speaker audio files saved in '{OUTPUT_DIR}/' directory")
+if longest_speaker:
+    # Save only the longest speaker's audio
+    output_file = os.path.join(OUTPUT_DIR, f"{longest_speaker}.wav")
+    speaker_combined[longest_speaker].export(output_file, format="wav")
+    print(f"Saved longest speaker ({longest_speaker}) audio to: {output_file}")
+    print(f"Total duration: {max_duration / 1000.0:.2f}s")
+else:
+    print("No speakers found.")
